@@ -5,6 +5,7 @@ import type { LookupFunction } from 'node:net'
 import { NextRequest, NextResponse } from 'next/server'
 import { chat } from '@/lib/ai'
 import type { UrlCheckResult, HeaderIssue } from '@/lib/types'
+import { evaluateFrameAncestors, parsePlayerOrigin } from '@/lib/frameAncestors'
 
 const SYSTEM_PROMPT = `You are a digital signage embed diagnostic expert. Given HTTP headers from a URL, determine if the page is safe to embed in a signage player via iframe. Return a JSON object with:
 - iframeAllowed: boolean
@@ -100,33 +101,34 @@ async function fetchPublicHead(start: URL): Promise<Response> {
   }
 }
 
-function parseHeaders(headers: Record<string, string>): HeaderIssue[] {
+function parseHeaders(headers: Record<string, string>, page: URL, player: URL | null): HeaderIssue[] {
   const issues: HeaderIssue[] = []
   const csp = headers['content-security-policy'] ?? ''
   const xfo = headers['x-frame-options'] ?? ''
+  const ancestors = evaluateFrameAncestors(csp, page, player)
 
-  if (xfo) {
+  // Browsers ignore X-Frame-Options when CSP frame-ancestors is present.
+  if (xfo && ancestors === 'none') {
     const upper = xfo.toUpperCase()
     if (upper === 'DENY') {
       issues.push({ type: 'X_FRAME_OPTIONS', severity: 'fail', message: 'X-Frame-Options: DENY — iframe embedding blocked', detail: xfo })
     } else if (upper === 'SAMEORIGIN') {
       issues.push({ type: 'X_FRAME_OPTIONS', severity: 'fail', message: 'X-Frame-Options: SAMEORIGIN — only same-domain embedding allowed', detail: xfo })
+    } else if (upper.startsWith('ALLOW-FROM')) {
+      issues.push({ type: 'X_FRAME_OPTIONS', severity: 'warning', message: 'X-Frame-Options: ALLOW-FROM is obsolete and ignored by modern browsers — use CSP frame-ancestors instead', detail: xfo })
     }
   }
 
-  if (csp) {
-    if (csp.includes('frame-ancestors')) {
-      const permissive = csp.includes("frame-ancestors '*'") || csp.includes('frame-ancestors *')
-      issues.push({
-        type: 'CSP_FRAME_ANCESTORS',
-        severity: permissive ? 'pass' : 'fail',
-        message: permissive ? 'CSP frame-ancestors allows embedding' : 'CSP frame-ancestors restricts embedding',
-        detail: csp,
-      })
-    }
+  if (ancestors !== 'none') {
+    const message = {
+      any: 'CSP frame-ancestors allows embedding',
+      player: `CSP frame-ancestors allows the signage player origin (${player?.origin})`,
+      restricted: 'CSP frame-ancestors restricts embedding',
+    }[ancestors]
+    issues.push({ type: 'CSP_FRAME_ANCESTORS', severity: ancestors === 'restricted' ? 'fail' : 'pass', message, detail: csp })
   }
 
-  if (!xfo && !csp.includes('frame-ancestors')) {
+  if (!xfo && ancestors === 'none') {
     issues.push({ type: 'NO_FRAME_RESTRICTION', severity: 'pass', message: 'No iframe restriction headers detected — embedding likely allowed' })
   }
 
@@ -151,7 +153,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Could not reach URL — check if it is publicly accessible' }, { status: 400 })
   }
 
-  const staticIssues = parseHeaders(headers)
+  const staticIssues = parseHeaders(headers, parsedUrl, parsePlayerOrigin(process.env.PLAYER_ORIGIN))
   const iframeAllowed = staticIssues.every((i) => i.severity !== 'fail')
 
   const aiInput = JSON.stringify({ url: parsedUrl.toString(), status, headers, staticIssues })

@@ -57,6 +57,7 @@ Open `http://localhost:3000`.
 AI_PROVIDER=claude
 ANTHROPIC_API_KEY=your_anthropic_key_here
 OPENAI_API_KEY=your_openai_key_here
+PLAYER_ORIGIN=https://player.example.com
 ```
 
 Keep API keys in local `.env.local` or in the deployment provider environment. Do not commit them.
