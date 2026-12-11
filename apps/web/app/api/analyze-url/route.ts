@@ -15,6 +15,9 @@ Respond with valid JSON only.`
 
 const MAX_REDIRECTS = 5
 
+// Only embed-relevant headers leave the server; the rest could disclose internals.
+const RETURNED_HEADERS = new Set(['content-security-policy', 'x-frame-options', 'content-type'])
+
 function isPrivateIp(ip: string): boolean {
   const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
   if (v4) {
@@ -143,7 +146,7 @@ export async function POST(req: NextRequest) {
   try {
     const res = await fetchPublicHead(parsedUrl)
     status = res.status
-    res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v })
+    res.headers.forEach((v, k) => { if (RETURNED_HEADERS.has(k.toLowerCase())) headers[k.toLowerCase()] = v })
   } catch {
     return NextResponse.json({ error: 'Could not reach URL — check if it is publicly accessible' }, { status: 400 })
   }
