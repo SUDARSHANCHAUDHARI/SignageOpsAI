@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
-    "type-check": "pnpm --filter web exec tsc --noEmit"
+    "type-check": "pnpm --filter web exec tsc --noEmit",
+    "test": "pnpm --filter web test"
   },
   "devDependencies": {
     "typescript": "^5.9.3"

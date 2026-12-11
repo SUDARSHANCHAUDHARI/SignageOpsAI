@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "node --test lib/*.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.52.0",
