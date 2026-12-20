@@ -1,5 +1,7 @@
 # SignageOps AI
 
+**Project page:** https://signageopsai-signage.sudarshantechlabs.com
+
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript)
 ![License](https://img.shields.io/badge/License-MIT-blue)
